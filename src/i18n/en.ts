@@ -166,4 +166,6 @@ export const en = {
   outage_state: "State during an outage",
   h_outage_state: "\"on\" when empty",
   outage_below: "Or a value below",
+  peak_power: "Peak power of the panels",
+  h_peak_power: "The solar circle then shows what percentage of it the panels give right now",
 };

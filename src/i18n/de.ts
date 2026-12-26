@@ -168,4 +168,6 @@ export const de: Texts = {
   outage_state: "Zustand bei Ausfall",
   h_outage_state: "Wenn leer, „on“",
   outage_below: "Oder ein Wert unter",
+  peak_power: "Spitzenleistung der Module",
+  h_peak_power: "Der Solarkreis zeigt dann, wie viel Prozent davon die Module gerade liefern",
 };

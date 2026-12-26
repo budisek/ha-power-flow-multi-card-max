@@ -168,4 +168,6 @@ export const tr: Texts = {
   outage_state: "Kesinti sırasındaki durum",
   h_outage_state: "Boşsa \"on\"",
   outage_below: "Veya şunun altındaki değer",
+  peak_power: "Panellerin tepe gücü",
+  h_peak_power: "Güneş dairesi o zaman panellerin şu anda bunun yüzde kaçını verdiğini gösterir",
 };

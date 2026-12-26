@@ -168,4 +168,6 @@ export const nb: Texts = {
   outage_state: "Tilstand under brudd",
   h_outage_state: "Hvis tom, \"on\"",
   outage_below: "Eller en verdi under",
+  peak_power: "Panelenes toppeffekt",
+  h_peak_power: "Solsirkelen viser da hvor mange prosent av den panelene gir akkurat nå",
 };

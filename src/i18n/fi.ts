@@ -168,4 +168,6 @@ export const fi: Texts = {
   outage_state: "Tila katkon aikana",
   h_outage_state: "Tyhjänä \"on\"",
   outage_below: "Tai arvo alle",
+  peak_power: "Paneelien huipputeho",
+  h_peak_power: "Aurinkoympyrä näyttää silloin, montako prosenttia siitä paneelit tuottavat juuri nyt",
 };

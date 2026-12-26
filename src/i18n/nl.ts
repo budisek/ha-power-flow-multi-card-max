@@ -168,4 +168,6 @@ export const nl: Texts = {
   outage_state: "Toestand tijdens een storing",
   h_outage_state: "Indien leeg, \"on\"",
   outage_below: "Of een waarde lager dan",
+  peak_power: "Piekvermogen van de panelen",
+  h_peak_power: "De zonnecirkel toont dan hoeveel procent daarvan de panelen nu leveren",
 };

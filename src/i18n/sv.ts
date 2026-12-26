@@ -168,4 +168,6 @@ export const sv: Texts = {
   outage_state: "Tillstånd under avbrott",
   h_outage_state: "Om tomt, \"on\"",
   outage_below: "Eller ett värde under",
+  peak_power: "Panelernas toppeffekt",
+  h_peak_power: "Solcirkeln visar då hur många procent av den panelerna ger just nu",
 };

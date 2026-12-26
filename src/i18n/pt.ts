@@ -168,4 +168,6 @@ export const pt: Texts = {
   outage_state: "Estado durante uma falha",
   h_outage_state: "Se vazio, \"on\"",
   outage_below: "Ou um valor abaixo de",
+  peak_power: "Potência de pico dos painéis",
+  h_peak_power: "O círculo solar mostra então que percentagem dela os painéis estão a dar neste momento",
 };

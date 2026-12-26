@@ -168,4 +168,6 @@ export const ca: Texts = {
   outage_state: "Estat durant un tall",
   h_outage_state: "Si és buit, \"on\"",
   outage_below: "O un valor per sota de",
+  peak_power: "Potència pic de les plaques",
+  h_peak_power: "El cercle solar mostra llavors quin percentatge en donen les plaques ara mateix",
 };

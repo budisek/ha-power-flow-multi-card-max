@@ -127,16 +127,16 @@ export class PowerFlowMultiCardEditor extends LitElement {
     const mainEnergyField = (name: string, helper = 'h_energy'): Schema[] => (mainEnergy ? [{ name, selector: sensor, helper }] : []);
     const kwh = { number: { min: 0, step: 0.01, mode: 'box', unit_of_measurement: 'kWh' } };
 
-    const setSolar = (patch: { entity?: string; energy?: string; sources?: SolarSourceConfig[]; show_idle_sources?: boolean; name_inside?: boolean; show_name?: boolean; name?: string; secondary_info?: SecondaryInfoConfig } & ActionsConfig) => {
+    const setSolar = (patch: { entity?: string; energy?: string; sources?: SolarSourceConfig[]; show_idle_sources?: boolean; name_inside?: boolean; show_name?: boolean; name?: string; secondary_info?: SecondaryInfoConfig; peak_power?: number } & ActionsConfig) => {
       const next = {
-        ...actionsOf(solar),
+        ...actionsOf(solar), peak_power: solar.peak_power,
         entity: solar.entity, energy: solar.energy, sources, show_idle_sources: solar.show_idle_sources, name_inside: solar.name_inside, show_name: solar.show_name,
         power_unit: solar.power_unit, name: solar.name, secondary_info: solar.secondary_info, ...patch,
       };
       const list = next.sources ?? [];
       this.emit(withSection(cfg, 'solar', next.entity || next.energy || list.length
         ? {
-          ...compact({ entity: next.entity, energy: next.energy, show_idle_sources: next.show_idle_sources, power_unit: next.power_unit, name: next.name, secondary_info: next.secondary_info }),
+          ...compact({ entity: next.entity, energy: next.energy, peak_power: next.peak_power || undefined, show_idle_sources: next.show_idle_sources, power_unit: next.power_unit, name: next.name, secondary_info: next.secondary_info }),
           ...offOnly({ show_name: next.show_name, name_inside: next.name_inside }), ...actionsOf(next), sources: list,
         }
         : undefined));
@@ -338,11 +338,13 @@ export class PowerFlowMultiCardEditor extends LitElement {
 
       ${this.panel('solar', 'mdi:solar-power', html`
         ${this.form('solar', {
-          ...compact({ entity: solar.entity, energy: solar.energy, show_idle_sources: solar.show_idle_sources, name: solar.name }),
+          ...compact({ entity: solar.entity, energy: solar.energy, peak_power: solar.peak_power, show_idle_sources: solar.show_idle_sources, name: solar.name }),
           show_name: solar.show_name !== false, name_inside: solar.name_inside !== false, ...secondaryToForm(solar.secondary_info),
         }, [{ name: 'entity', selector: sensor, helper: 'h_solar' }, ...mainEnergyField('energy', 'h_solar'),
+          // Max: the share of the peak power needs the power right now, so energy mode has no use for it.
+          ...(energyMode ? [] : [{ name: 'peak_power', selector: { number: { min: 0, step: 0.01, mode: 'box', unit_of_measurement: 'kWp' } }, helper: 'h_peak_power' }]),
           { name: 'show_idle_sources', selector: { boolean: {} }, helper: 'h_idle' }, ...nameOptions, ...secondaryFields(solar.secondary_info)],
-          (v) => setSolar({ entity: v.entity, energy: v.energy, show_idle_sources: v.show_idle_sources, show_name: v.show_name, name_inside: v.name_inside,
+          (v) => setSolar({ entity: v.entity, energy: v.energy, peak_power: v.peak_power, show_idle_sources: v.show_idle_sources, show_name: v.show_name, name_inside: v.name_inside,
             name: v.name, secondary_info: secondaryFromForm(v) }),
           { entity: 'solar_total', energy: 'solar_energy', show_idle_sources: 'show_idle', ...nameLabels })}
         ${cfg.solar ? actionPanel('solar-actions', solar, setSolar) : nothing}

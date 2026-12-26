@@ -54,6 +54,10 @@ export const styles = css`
   [data-idle] .bg {
     stroke-opacity: 0.5;
   }
+  /* Max: the border of the solar circle as a gauge: this is its empty part (solar-share.ts). */
+  .bg.gauge {
+    stroke-opacity: 0.3;
+  }
   .ring-bg {
     fill: none;
     stroke: var(--divider-color, #333);

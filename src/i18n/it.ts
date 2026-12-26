@@ -168,4 +168,6 @@ export const it: Texts = {
   outage_state: "Stato durante un blackout",
   h_outage_state: "Se vuoto, \"on\"",
   outage_below: "O un valore inferiore a",
+  peak_power: "Potenza di picco dei pannelli",
+  h_peak_power: "Il cerchio solare mostra allora quale percentuale ne forniscono i pannelli in questo momento",
 };

@@ -96,7 +96,9 @@ export interface CardConfig {
     outage?: { entity: string; state?: string; below?: number } };
   /** Max: display: the low-carbon power (default), or its share and the fossil (CO₂) one as percentages. */
   low_carbon?: ActionsConfig & { entity: string; show_name?: boolean; name_inside?: boolean; power_unit?: PowerUnit; name?: string; display?: 'power' | 'percentage' };
-  solar?: ActionsConfig & { entity?: string; energy?: string; sources: SolarSourceConfig[]; show_idle_sources?: boolean; name_inside?: boolean; show_name?: boolean; power_unit?: PowerUnit; name?: string; secondary_info?: SecondaryInfoConfig };
+  solar?: ActionsConfig & { entity?: string; energy?: string; sources: SolarSourceConfig[]; show_idle_sources?: boolean; name_inside?: boolean; show_name?: boolean; power_unit?: PowerUnit; name?: string; secondary_info?: SecondaryInfoConfig;
+    /** Max: kWp of all panels together; the circle then shows what share of it they give right now (solar-share.ts). */
+    peak_power?: number };
   /**
    * grid_link: flows between battery and grid (default true); false drops them and their line.
    * tap_action: what a tap on the battery circle does (default: more-info of the first bank's power).

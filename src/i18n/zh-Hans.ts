@@ -168,4 +168,6 @@ export const zhHans: Texts = {
   outage_state: "停电时的状态",
   h_outage_state: "留空时为 \"on\"",
   outage_below: "或低于此值",
+  peak_power: "光伏板峰值功率",
+  h_peak_power: "太阳能圆圈会显示光伏板当前输出占峰值功率的百分比",
 };

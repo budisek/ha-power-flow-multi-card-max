@@ -168,4 +168,6 @@ export const ro: Texts = {
   outage_state: "Starea în timpul penei",
   h_outage_state: "Dacă e gol, „on”",
   outage_below: "Sau o valoare sub",
+  peak_power: "Puterea de vârf a panourilor",
+  h_peak_power: "Cercul solar arată atunci ce procent din ea dau panourile acum",
 };

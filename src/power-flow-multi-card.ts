@@ -16,6 +16,7 @@ import { fittedHeight, fittedWidth, reservedConsumers } from './fit-width';
 import { hidesZero, idleShown, isIdle, isOn, showsAsZero, showsIdle } from './idle';
 import { costNow, formatCost, gridOutage } from './grid-extras';
 import { needsToday, sufficiencyNow, sufficiencyToday } from './self-sufficiency';
+import { iconAndText, shareText as solarShareText, solarShare } from './solar-share';
 import { languageOf, linkArrow, translate, type Key } from './i18n';
 import { homeTotal, OTHER_ID, withOther } from './other';
 import { ConsumerRanker } from './ranking';
@@ -366,6 +367,10 @@ export class PowerFlowMultiCard extends LitElement {
       nodeKey?: string;
       /** Max: drawn dimmed, for a consumer that is shown while idle. */
       idle?: boolean;
+      /** Max: turns the border into a gauge filled to this many percent, clockwise from the top. */
+      gauge?: number;
+      /** Max: a short text to the right of the icon. */
+      iconText?: string;
     } = {},
   ): SVGTemplateResult {
     const fs = opts.fontSize ?? 10;
@@ -378,6 +383,9 @@ export class PowerFlowMultiCard extends LitElement {
     const labelY = opts.labelBelow ? c.y + c.r + 12 : c.y - c.r - 6;
     const label: Label = opts.labelAt ?? { x: c.x, y: labelY, anchor: 'middle' };
     if (opts.label) this.labelRects.push(labelRect(label, opts.label.length, opts.labelSize ?? 10));
+    // Max: the icon moves left to make room for a text beside it.
+    const beside = layout && opts.iconText ? iconAndText(c.x, layout.size, opts.iconText, 10) : undefined;
+    const circ = 2 * Math.PI * c.r;
     const hover = opts.hoverName;
     const { hold, tap, down, up, menu } = this.taps(`${kind}:${opts.nodeKey ?? entity ?? ''}`, entity, opts.actions, opts.holdEntity);
     const leave = hold || hover ? () => { this.cancelHold(); if (hover) this.hovered = undefined; } : undefined;
@@ -389,8 +397,11 @@ export class PowerFlowMultiCard extends LitElement {
       @pointerenter=${hover ? () => { this.hovered = { name: hover, c }; } : undefined}
       @pointerleave=${leave}>
       <title>${opts.title ?? opts.label ?? entity ?? kind}</title>
-      <circle class="bg" cx=${c.x} cy=${c.y} r=${c.r} stroke=${color} stroke-width=${opts.strokeWidth ?? 2}></circle>
-      ${layout ? this.icon(c, opts.icon!, opts.iconColor ?? color, layout) : nothing}
+      <circle class=${opts.gauge === undefined ? 'bg' : 'bg gauge'} cx=${c.x} cy=${c.y} r=${c.r} stroke=${color} stroke-width=${opts.strokeWidth ?? 2}></circle>
+      ${opts.gauge ? svg`<circle data-gauge cx=${c.x} cy=${c.y} r=${c.r} fill="none" stroke=${color} stroke-width=${opts.strokeWidth ?? 2}
+          stroke-dasharray="${(Math.min(100, opts.gauge) / 100) * circ} ${circ}" transform="rotate(-90 ${c.x} ${c.y})"></circle>` : nothing}
+      ${layout ? this.icon(beside ? { ...c, x: beside.icon } : c, opts.icon!, opts.iconColor ?? color, layout) : nothing}
+      ${beside ? svg`<text class="value" data-icon-text x=${beside.text} y=${layout!.iconY + layout!.size / 2 + 3.6} font-size="10">${opts.iconText}</text>` : nothing}
       ${lines.map((l, i) => svg`<text class="value" x=${c.x} y=${lineY(i)} font-size=${l.size ?? fs}
           style=${l.color ? `fill:${l.color}` : ''}>${l.text}</text>`)}
       <!-- Fork: tap zones go over the text, so a tap on the digits lands in them. -->
@@ -680,10 +691,14 @@ export class PowerFlowMultiCard extends LitElement {
     }
     if (hasSolar) {
       const solarSecond = secondLine(cfg.solar!.secondary_info, solar.r, 22);
+      // Max: the share of the panels' peak power, as a gauge on the border and a percentage next to the icon.
+      const ofPeak = energy ? null : solarShare(cfg.solar!.peak_power, r.solarTotal);
       nodes.push(this.node('solar', tapEntity(cfg.solar!.entity ?? r.solarSources[0]?.entity, cfg.solar!.energy ?? cfg.solar!.sources[0]?.energy), solar, COLORS.solar,
         [...solarSecond, { text: fmtIn(units.solar)(r.solarTotal) }, ...(solarName === 'inside' ? [nameLine(names.solar, nameSize(names.solar, solar.r, 26, 10))] : [])],
         {
-          title: names.solar, icon: 'mdi:solar-power', fontSize: 13, strokeWidth: 2.5, linesAboveIcon: solarSecond.length,
+          title: ofPeak === null ? names.solar : `${names.solar} · ${ofPeak}% (${cfg.solar!.peak_power} kWp)`,
+          icon: 'mdi:solar-power', fontSize: 13, strokeWidth: ofPeak === null ? 2.5 : 4, linesAboveIcon: solarSecond.length,
+          gauge: ofPeak ?? undefined, iconText: solarShareText(ofPeak),
           iconScale: solarSecond.length ? 0.4 : solarName === 'inside' ? 0.45 : 0.5, actions: cfg.solar,
         }));
       solarPills.forEach((p, i) => {

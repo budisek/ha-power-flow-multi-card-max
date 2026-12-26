@@ -168,4 +168,6 @@ export const fr: Texts = {
   outage_state: "État pendant une coupure",
   h_outage_state: "« on » si vide",
   outage_below: "Ou une valeur inférieure à",
+  peak_power: "Puissance crête des panneaux",
+  h_peak_power: "Le cercle solaire indique alors quel pourcentage les panneaux en fournissent en ce moment",
 };

@@ -168,4 +168,6 @@ export const es: Texts = {
   outage_state: "Estado durante un corte",
   h_outage_state: "Si está vacío, \"on\"",
   outage_below: "O un valor por debajo de",
+  peak_power: "Potencia pico de los paneles",
+  h_peak_power: "El círculo solar muestra entonces qué porcentaje de ella dan los paneles ahora mismo",
 };

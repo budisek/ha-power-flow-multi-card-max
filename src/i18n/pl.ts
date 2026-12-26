@@ -168,4 +168,6 @@ export const pl: Texts = {
   outage_state: "Stan podczas awarii",
   h_outage_state: "Gdy puste, „on”",
   outage_below: "Lub wartość poniżej",
+  peak_power: "Moc szczytowa paneli",
+  h_peak_power: "Kółko fotowoltaiki pokazuje wtedy, ile procent tej mocy panele dają w tej chwili",
 };

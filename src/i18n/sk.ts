@@ -168,4 +168,6 @@ export const sk: Texts = {
   outage_state: "Stav pri výpadku",
   h_outage_state: "Keď je prázdne, platí „on“",
   outage_below: "Alebo hodnota nižšia ako",
+  peak_power: "Špičkový výkon panelov",
+  h_peak_power: "Solárny krúžok potom ukáže, na koľko percent z neho panely práve vyrábajú",
 };

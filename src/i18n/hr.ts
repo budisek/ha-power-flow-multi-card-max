@@ -168,4 +168,6 @@ export const hr: Texts = {
   outage_state: "Stanje tijekom nestanka",
   h_outage_state: "Ako je prazno, „on”",
   outage_below: "Ili vrijednost ispod",
+  peak_power: "Vršna snaga panela",
+  h_peak_power: "Solarni krug tada pokazuje koliko posto te snage paneli trenutačno daju",
 };

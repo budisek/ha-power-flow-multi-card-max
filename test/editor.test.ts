@@ -163,6 +163,19 @@ describe('editor', () => {
     expect(last(changes).solar).toEqual(base.solar);
   });
 
+  it('Max: keeps the peak power of the panels until its field is emptied, also when a source changes', async () => {
+    const { el, changes } = await mount({ ...base, solar: { ...base.solar!, peak_power: 9.6 } });
+    expect(form(el, 'solar').data.peak_power).toBe(9.6);
+    change(el, 'source-0', { entity: 'sensor.s1', name: 'S2' });
+    expect(last(changes).solar).toMatchObject({ peak_power: 9.6, sources: [{ entity: 'sensor.s1', name: 'S2' }] });
+    change(el, 'solar', { entity: 'sensor.pv', peak_power: 8.4 });
+    expect(last(changes).solar).toMatchObject({ entity: 'sensor.pv', peak_power: 8.4 });
+    for (const empty of [undefined, 0]) {
+      change(el, 'solar', { entity: 'sensor.pv', peak_power: empty });
+      expect(last(changes).solar).not.toHaveProperty('peak_power');
+    }
+  });
+
   it('stores the name and percentage options only when turned off', async () => {
     const { el, changes } = await mount(base);
     expect(form(el, 'consumers').data).toMatchObject({ show_name: true, name_inside: true, show_percent: true });

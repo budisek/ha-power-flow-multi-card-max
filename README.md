@@ -65,6 +65,7 @@ grid:
     below: 100
 solar:
   entity: sensor.pv_total
+  peak_power: 9.6                       # kWp of all panels
   sources:
     - entity: sensor.pv_roof_south
       name: South
@@ -132,6 +133,9 @@ consumers:
 - **`battery.show_time`** (default `false`): the time until a bank is empty or full, on its circle while it charges or
   discharges, estimated from its power right now. It needs the bank's `capacity` (kWh); `min_soc` (%, default `0`) on
   the bank is the charge at which it stops discharging. Charging is reckoned with a loss of 10 %. Power mode only.
+- **`solar.peak_power`** (kWp of all panels together, default off): the border of the solar circle becomes a gauge that
+  fills up with the share of the peak power the panels give right now, and the percentage stands next to the icon.
+  Power mode only.
 - **`home.self_sufficiency`** (`now` or `today`, default off): the share of home not taken from the grid, under home's
   power. `now` comes from the flows of this moment. `today` comes from the statistics, also in power mode, and needs
   `grid.energy` and `home.energy` (or the energy counters of solar and the battery instead of the latter).

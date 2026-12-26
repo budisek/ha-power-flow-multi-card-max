@@ -168,4 +168,6 @@ export const hu: Texts = {
   outage_state: "Állapot áramszünet alatt",
   h_outage_state: "Ha üres, „on”",
   outage_below: "Vagy ennél kisebb érték",
+  peak_power: "A panelek csúcsteljesítménye",
+  h_peak_power: "A napelemkör ekkor megmutatja, hogy a panelek ennek hány százalékát adják éppen",
 };
