@@ -13,7 +13,7 @@ const states: HassLike['states'] = {
   'sensor.car': st('1800', 'W'), 'sensor.tv': st('90', 'W'), 'sensor.lamp': st('40', 'W'),
 };
 const base: CardConfig = {
-  type: 'custom:power-flow-multi-card-plus',
+  type: 'custom:power-flow-multi-card-max',
   grid: { entity: 'sensor.grid' },
   solar: { entity: 'sensor.solar', sources: [] },
   battery: { banks: [{ power: 'sensor.b1', soc: 'sensor.soc1', name: 'Solaredge', invert: true }, { power: 'sensor.b2', soc: 'sensor.soc2', name: 'FoxESS' }] },
@@ -22,7 +22,7 @@ const base: CardConfig = {
 };
 
 async function mount(config: CardConfig, extra: HassLike['states'] = {}): Promise<Card> {
-  const el = document.createElement('power-flow-multi-card-plus') as Card;
+  const el = document.createElement('power-flow-multi-card-max') as Card;
   el.setConfig(config);
   el.hass = { states: { ...states, ...extra } };
   document.body.appendChild(el);
@@ -128,7 +128,7 @@ describe('subtract consumers', () => {
 
 describe('editor', () => {
   async function editor(config: CardConfig): Promise<{ el: Editor; changes: CardConfig[] }> {
-    const Card = customElements.get('power-flow-multi-card-plus') as unknown as { getConfigElement(): Promise<HTMLElement> };
+    const Card = customElements.get('power-flow-multi-card-max') as unknown as { getConfigElement(): Promise<HTMLElement> };
     const el = (await Card.getConfigElement()) as Editor;
     const changes: CardConfig[] = [];
     el.addEventListener('config-changed', (e) => changes.push((e as CustomEvent).detail.config));

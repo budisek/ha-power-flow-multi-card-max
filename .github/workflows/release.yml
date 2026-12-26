@@ -1,4 +1,4 @@
-# Builds Power Flow Multi Card Plus and attaches it to a GitHub release when a version tag
+# Builds Power Flow Multi Card Max and attaches it to a GitHub release when a version tag
 # (v1.2.3, or v1.2.3-beta.1 for a pre-release) is pushed. HACS installs the card from that release asset. The job uses the token
 # GitHub issues to every workflow run; no stored secret is needed.
 name: Release
@@ -51,7 +51,7 @@ jobs:
         run: |
           pre=""
           case "${GITHUB_REF_NAME}" in *-*) pre="--prerelease" ;; esac
-          gh release create "${GITHUB_REF_NAME}" dist/power-flow-multi-card-plus.js \
+          gh release create "${GITHUB_REF_NAME}" dist/power-flow-multi-card-max.js \
             --repo "${GITHUB_REPOSITORY}" \
             --title "${GITHUB_REF_NAME}" \
             --generate-notes ${pre}

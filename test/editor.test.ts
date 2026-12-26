@@ -5,7 +5,7 @@ import type { CardConfig } from '../src/types';
 type Editor = HTMLElement & { setConfig(c: CardConfig): void; hass: unknown; updateComplete: Promise<boolean> };
 
 const base: CardConfig = {
-  type: 'custom:power-flow-multi-card-plus',
+  type: 'custom:power-flow-multi-card-max',
   grid: { entity: 'sensor.grid' },
   solar: { entity: 'sensor.pv', sources: [{ entity: 'sensor.s1', name: 'S1' }] },
   battery: { banks: [{ power: 'sensor.b1', soc: 'sensor.soc1', invert: true }] },
@@ -16,7 +16,7 @@ const base: CardConfig = {
 };
 
 async function mount(config: CardConfig): Promise<{ el: Editor; changes: CardConfig[] }> {
-  const Card = customElements.get('power-flow-multi-card-plus') as unknown as { getConfigElement(): Promise<HTMLElement> };
+  const Card = customElements.get('power-flow-multi-card-max') as unknown as { getConfigElement(): Promise<HTMLElement> };
   const el = (await Card.getConfigElement()) as Editor;
   const changes: CardConfig[] = [];
   el.addEventListener('config-changed', (e) => changes.push((e as CustomEvent).detail.config));
@@ -52,7 +52,7 @@ function last(changes: CardConfig[]): CardConfig {
 describe('editor', () => {
   it('is returned by getConfigElement and fills the forms from the config', async () => {
     const { el } = await mount(base);
-    expect(el.tagName.toLowerCase()).toBe('power-flow-multi-card-plus-editor');
+    expect(el.tagName.toLowerCase()).toBe('power-flow-multi-card-max-editor');
     expect(form(el, 'grid').data).toEqual({ mode: 'single', entity: 'sensor.grid' });
     expect(form(el, 'bank-0').data).toMatchObject({ mode: 'single', power: 'sensor.b1', invert: true });
     expect(form(el, 'device-0').data).toMatchObject({ color: [255, 0, 0] });
@@ -85,7 +85,7 @@ describe('editor', () => {
 
   it('stores the layout only when vertical', async () => {
     const { el, changes } = await mount(base);
-    expect(form(el, 'layout').data).toEqual({ layout: 'horizontal', bold: false, mode: 'power', link_dashboard: false });
+    expect(form(el, 'layout').data).toEqual({ layout: 'horizontal', bold: false, dim_idle_lines: true, scale_lines: false, zero_below: 0, mode: 'power', link_dashboard: false });
     change(el, 'layout', { layout: 'vertical' });
     expect(last(changes).layout).toBe('vertical');
     change(el, 'layout', { layout: 'horizontal' });
@@ -94,6 +94,21 @@ describe('editor', () => {
     expect(last(changes).bold).toBe(true);
     change(el, 'layout', { layout: 'horizontal', bold: false });
     expect(last(changes)).not.toHaveProperty('bold');
+    change(el, 'layout', { layout: 'horizontal', dim_idle_lines: false });
+    expect(last(changes).dim_idle_lines).toBe(false);
+    change(el, 'layout', { layout: 'horizontal', dim_idle_lines: true });
+    expect(last(changes)).not.toHaveProperty('dim_idle_lines');
+  });
+
+  it('offers solar on top in the vertical layout only, and keeps it while horizontal', async () => {
+    const { el, changes } = await mount({ ...base, layout: 'vertical' });
+    expect(form(el, 'layout').data.solar_on_top).toBe(false);
+    change(el, 'layout', { layout: 'vertical', solar_on_top: true });
+    expect(last(changes).solar_on_top).toBe(true);
+    change(el, 'layout', { layout: 'horizontal' });
+    expect(last(changes).solar_on_top).toBe(true);
+    change(el, 'layout', { layout: 'vertical', solar_on_top: false });
+    expect(last(changes)).not.toHaveProperty('solar_on_top');
   });
 
   it('adds and removes optional sections', async () => {
@@ -174,10 +189,10 @@ describe('editor', () => {
   it('edits the battery actions and keeps them through other changes', async () => {
     const names = (el: Editor) => (form(el, 'battery-actions') as unknown as { schema: { name: string }[] }).schema.map((s) => s.name);
     const { el, changes } = await mount(base);
-    // Tap defaults to more-info of the first bank's power; the others do nothing.
-    expect(form(el, 'battery-actions').data).toEqual({ tap: 'more-info', hold: 'none', double_tap: 'none' });
-    expect(names(el)).toEqual(['tap', 'tap_entity', 'hold', 'double_tap']);
-    change(el, 'battery-actions', { ...form(el, 'battery-actions').data, hold: 'more-info' });
+    // Nothing set: a tap opens the first bank's power, so its entity can be picked; the others do nothing.
+    expect(form(el, 'battery-actions').data).toEqual({});
+    expect(names(el)).toEqual(['tap_action', 'tap_entity', 'hold_action', 'double_tap_action']);
+    change(el, 'battery-actions', { hold_action: { action: 'more-info' } });
     expect(last(changes).battery).toEqual({ ...base.battery, hold_action: { action: 'more-info' } });
     await el.updateComplete;
     expect(names(el)).toContain('hold_entity');
@@ -192,47 +207,110 @@ describe('editor', () => {
     change(el, 'bank-0', { mode: 'single', power: 'sensor.b1', soc: 'sensor.soc1', capacity: 10 });
     expect(last(changes).battery).toMatchObject({ hold_action, banks: [{ capacity: 10 }] });
     await el.updateComplete;
-    change(el, 'battery-actions', { ...form(el, 'battery-actions').data, tap: 'navigate', tap_path: '/lovelace-energia/solar', double_tap: 'url', double_tap_path: 'https://example.com' });
-    expect(last(changes).battery).toMatchObject({
-      hold_action, tap_action: { action: 'navigate', navigation_path: '/lovelace-energia/solar' },
-      double_tap_action: { action: 'url', url_path: 'https://example.com' },
-    });
+    const tap_action = { action: 'perform-action', perform_action: 'light.toggle', target: { entity_id: 'light.a' } };
+    const double_tap_action = { action: 'url', url_path: 'https://example.com' };
+    change(el, 'battery-actions', { ...form(el, 'battery-actions').data, tap_action, double_tap_action });
+    expect(last(changes).battery).toMatchObject({ hold_action, tap_action, double_tap_action });
     await el.updateComplete;
-    expect(names(el)).toEqual(['tap', 'tap_path', 'hold', 'hold_entity', 'double_tap', 'double_tap_path']);
-    change(el, 'battery-actions', { ...form(el, 'battery-actions').data, tap: 'none', hold: 'none', double_tap: 'none' });
-    expect(last(changes).battery).toMatchObject({ tap_action: { action: 'none' } });
-    expect(last(changes).battery).not.toHaveProperty('hold_action');
-    expect(last(changes).battery).not.toHaveProperty('double_tap_action');
+    expect(names(el)).toEqual(['tap_action', 'hold_action', 'hold_entity', 'double_tap_action']);
+    // An entity left over from another action does not end up in the YAML.
+    change(el, 'battery-actions', { tap_action: { action: 'none' }, tap_entity: 'sensor.x', hold_action: { action: 'none' } });
+    expect(last(changes).battery).toEqual({ banks: last(changes).battery!.banks, name_inside: false, tap_action: { action: 'none' } });
     await el.updateComplete;
-    change(el, 'battery-actions', { ...form(el, 'battery-actions').data, tap: 'more-info' });
+    // Back to what a tap does anyway.
+    change(el, 'battery-actions', { tap_action: { action: 'more-info' } });
     expect(last(changes).battery).not.toHaveProperty('tap_action');
+    await el.updateComplete;
+    change(el, 'battery-actions', { tap_entity: 'sensor.soc_all' });
+    expect(last(changes).battery!.tap_action).toEqual({ action: 'more-info', entity: 'sensor.soc_all' });
   });
 
   it('edits the actions of a bank and keeps them through other changes', async () => {
-    const names = (el: Editor) => (form(el, 'bank-0-actions') as unknown as { schema: { name: string; helper?: string }[] }).schema;
     const { el, changes } = await mount(base);
     const bank = base.battery!.banks[0];
-    expect(form(el, 'bank-0-actions').data).toEqual({ tap: 'more-info', hold: 'none', double_tap: 'none' });
-    expect(names(el).find((s) => s.name === 'tap_entity')!.helper).toBe('h_bank_tap_entity');
     const panel = el.shadowRoot!.querySelector('ha-expansion-panel[data-panel="bank-0-actions"]') as HTMLElement & { header: string; expanded?: boolean };
     expect(panel.header).toBe('Interações');
     expect(panel.expanded).toBeFalsy();
-    change(el, 'bank-0-actions', { ...form(el, 'bank-0-actions').data, hold: 'navigate', hold_path: '/lovelace-energia/bateria' });
     const hold_action = { action: 'navigate', navigation_path: '/lovelace-energia/bateria' };
+    change(el, 'bank-0-actions', { hold_action });
     expect(last(changes).battery).toEqual({ banks: [{ ...bank, hold_action }] });
     await el.updateComplete;
     // Editing the bank's entities or the battery keeps it.
     change(el, 'bank-0', { ...form(el, 'bank-0').data, capacity: 10 });
     expect(last(changes).battery!.banks[0]).toEqual({ ...bank, capacity: 10, hold_action });
     await el.updateComplete;
-    change(el, 'battery-actions', { ...form(el, 'battery-actions').data, double_tap: 'more-info' });
+    change(el, 'battery-actions', { double_tap_action: { action: 'more-info' } });
     expect(last(changes).battery).toEqual({ banks: [{ ...bank, capacity: 10, hold_action }], double_tap_action: { action: 'more-info' } });
     await el.updateComplete;
-    change(el, 'bank-0-actions', { ...form(el, 'bank-0-actions').data, tap: 'none', hold: 'none' });
-    expect(last(changes).battery!.banks[0]).toEqual({ ...bank, capacity: 10, tap_action: { action: 'none' } });
-    await el.updateComplete;
-    change(el, 'bank-0-actions', { ...form(el, 'bank-0-actions').data, tap: 'more-info' });
+    change(el, 'bank-0-actions', {});
     expect(last(changes).battery!.banks[0]).toEqual({ ...bank, capacity: 10 });
+  });
+
+  it('edits the actions of every other circle, and each form keeps them', async () => {
+    const full: CardConfig = { ...base, low_carbon: { entity: 'sensor.fossil' }, home: { entity: 'sensor.home' } };
+    const tap_action = { action: 'toggle' as const, entity: 'switch.a' };
+    const spots: [string, string, (c: CardConfig) => unknown][] = [
+      ['grid', 'grid-actions', (c) => c.grid], ['low_carbon', 'low_carbon-actions', (c) => c.low_carbon], ['solar', 'solar-actions', (c) => c.solar],
+      ['source-0', 'source-0-actions', (c) => c.solar!.sources[0]], ['home', 'home-actions', (c) => c.home], ['device-1', 'device-1-actions', (c) => c.consumers!.devices[1]],
+    ];
+    for (const [plain, actions, section] of spots) {
+      const { el, changes } = await mount(full);
+      change(el, actions, { tap_action: { action: 'toggle' }, tap_entity: 'switch.a' });
+      expect(section(last(changes)), actions).toEqual({ ...(section(full) as object), tap_action });
+      await el.updateComplete;
+      // The circle's own form knows nothing of the actions and must not lose them.
+      change(el, plain, { ...form(el, plain).data });
+      expect(section(last(changes)), plain).toMatchObject({ tap_action });
+      await el.updateComplete;
+      change(el, actions, {});
+      expect(section(last(changes)), actions).not.toHaveProperty('tap_action');
+    }
+  });
+
+  it('edits the cost, the outage, the battery time and self-sufficiency, and the other forms keep them', async () => {
+    const { el, changes } = await mount({ ...base, grid: { entity: 'sensor.grid', price: { buy: 3.5 } } });
+    // A plain number has no field, but stays when the other price is picked.
+    expect(form(el, 'grid-price').data).toEqual({});
+    change(el, 'grid-price', { price_sell: 'sensor.sell' });
+    expect(last(changes).grid).toEqual({ entity: 'sensor.grid', price: { buy: 3.5, sell: 'sensor.sell' } });
+    await el.updateComplete;
+    change(el, 'grid-outage', { entity: 'sensor.status', outage_state: 'Off-Grid' });
+    await el.updateComplete;
+    change(el, 'grid', { ...form(el, 'grid').data, invert: true });
+    const price = { buy: 3.5, sell: 'sensor.sell' };
+    expect(last(changes).grid).toEqual({ entity: 'sensor.grid', invert: true, price, outage: { entity: 'sensor.status', state: 'Off-Grid' } });
+    await el.updateComplete;
+    change(el, 'grid-outage', {});
+    expect(last(changes).grid).toEqual({ entity: 'sensor.grid', invert: true, price });
+    await el.updateComplete;
+
+    change(el, 'battery', { ...form(el, 'battery').data, show_time: true });
+    expect(last(changes).battery!.show_time).toBe(true);
+    await el.updateComplete;
+    change(el, 'bank-0', { ...form(el, 'bank-0').data, capacity: 10, min_soc: 20 });
+    expect(last(changes).battery).toEqual({ show_time: true, banks: [{ ...base.battery!.banks[0], capacity: 10, min_soc: 20 }] });
+    await el.updateComplete;
+
+    expect(el.shadowRoot!.querySelector('ha-form[data-form="grid-energy"]')).toBeNull();
+    change(el, 'home', { ...form(el, 'home').data, self_sufficiency: 'today' });
+    expect(last(changes).home).toEqual({ self_sufficiency: 'today' });
+    await el.updateComplete;
+    // Today's share needs the energy counters, so their fields appear.
+    change(el, 'grid-energy', { consumption: 'sensor.in', production: 'sensor.out' });
+    expect(last(changes).grid.energy).toEqual({ consumption: 'sensor.in', production: 'sensor.out' });
+    expect(last(changes).grid.price).toEqual(price);
+    await el.updateComplete;
+    change(el, 'home', { ...form(el, 'home').data, self_sufficiency: 'hide' });
+    expect(last(changes)).not.toHaveProperty('home');
+  });
+
+  it('stores the line width and the zero threshold only when they are set', async () => {
+    const { el, changes } = await mount(base);
+    change(el, 'layout', { ...form(el, 'layout').data, scale_lines: true, zero_below: 5 });
+    expect(last(changes)).toEqual({ ...base, scale_lines: true, zero_below: 5 });
+    await el.updateComplete;
+    change(el, 'layout', { ...form(el, 'layout').data, scale_lines: false, zero_below: 0 });
+    expect(last(changes)).toEqual(base);
   });
 
   it('keeps the banks and the battery actions in collapsed panels', async () => {
@@ -241,8 +319,8 @@ describe('editor', () => {
     expect(panel('banks')!.header).toBe('Bancos (1)');
     expect(panel('banks')!.querySelector('ha-form[data-form="bank-0"]')).not.toBeNull();
     expect(panel('banks')!.expanded).toBeFalsy();
-    expect(panel('actions')!.header).toBe('Interações');
-    expect(panel('actions')!.expanded).toBeFalsy();
+    expect(panel('battery-actions')!.header).toBe('Interações');
+    expect(panel('battery-actions')!.expanded).toBeFalsy();
   });
 
   it('removes the solar section when the total and every source are gone', async () => {
@@ -274,14 +352,14 @@ describe('editor', () => {
   });
 
   it('does not throw on an incomplete config', async () => {
-    const { el } = await mount({ type: 'custom:power-flow-multi-card-plus' } as CardConfig);
+    const { el } = await mount({ type: 'custom:power-flow-multi-card-max' } as CardConfig);
     expect(form(el, 'grid').data).toEqual({ mode: 'single' });
   });
 });
 
 describe('getStubConfig', () => {
   it('picks a grid power sensor so the card picker preview works', () => {
-    const Card = customElements.get('power-flow-multi-card-plus') as unknown as { getStubConfig(h?: unknown): CardConfig };
+    const Card = customElements.get('power-flow-multi-card-max') as unknown as { getStubConfig(h?: unknown): CardConfig };
     const states = {
       'sensor.temp': { state: '20', attributes: { device_class: 'temperature' } },
       'sensor.pc_power': { state: '80', attributes: { device_class: 'power' } },

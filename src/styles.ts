@@ -7,6 +7,8 @@ export const COLORS = {
   batteryDischarge: '#f06292',
   batteryCharge: '#4db6ac',
   lowCarbon: '#0f9d58',
+  /** Max: the grid circle during an outage. */
+  outage: '#e53935',
 };
 
 export const styles = css`
@@ -44,6 +46,13 @@ export const styles = css`
   .flow {
     fill: none;
     stroke-width: 1.3;
+  }
+  /* Max: a line nothing flows along is dimmed, and so is a consumer kept on the card while it draws nothing (idle.ts); its secondary value stays bright. */
+  .flow.idle {
+    stroke-opacity: 0.3;
+  }
+  [data-idle] .bg {
+    stroke-opacity: 0.5;
   }
   .ring-bg {
     fill: none;

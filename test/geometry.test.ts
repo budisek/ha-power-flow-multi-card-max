@@ -103,3 +103,57 @@ describe('horizontal geometry', () => {
     expect(g.capacity(2)).toBe(8);
   });
 });
+
+describe('vertical geometry with solar on top (Max)', () => {
+  const g = geometryFor('vertical', true);
+  const plain = geometryFor('vertical');
+  const { grid, home, solar, battery, lowCarbon } = g.nodes;
+  /** First and last point of a path. */
+  const ends = (d: string) => {
+    const p = d.replace(/[MLC]/g, ' ').trim().split(/\s+/).map((q) => q.split(',').map(Number));
+    return [p[0], p[p.length - 1]].map(([x, y]) => ({ x, y }));
+  };
+  const on = (p: { x: number; y: number }, c: Circle) => Math.abs(Math.hypot(p.x - c.x, p.y - c.y) - c.r) < 1.5;
+
+  it('swaps the two circles, keeps the rest and puts low-carbon above the grid', () => {
+    expect(solar).toEqual(plain.nodes.grid);
+    expect(grid).toEqual(plain.nodes.solar);
+    expect([home, battery]).toEqual([plain.nodes.home, plain.nodes.battery]);
+    expect(lowCarbon.x).toBe(grid.x);
+    expect(lowCarbon.y + lowCarbon.r).toBeLessThan(grid.y - grid.r);
+    expect(g.gridArrows).toEqual({ import: '→', export: '←' });
+  });
+
+  it('runs every flow from its source to its target', () => {
+    const want: [keyof typeof g.flows, Circle, Circle][] = [
+      ['lowCarbonGrid', lowCarbon, grid], ['gridHome', grid, home], ['solarHome', solar, home], ['solarGrid', solar, grid],
+      ['batteryHome', battery, home], ['gridBattery', grid, battery], ['solarBattery', solar, battery],
+    ];
+    for (const geometry of [g, plain]) {
+      for (const [name] of want) {
+        const [from, to] = [want.find((w) => w[0] === name)![1], want.find((w) => w[0] === name)![2]]
+          .map((c) => geometry.nodes[(Object.keys(g.nodes) as (keyof typeof g.nodes)[]).find((k) => g.nodes[k] === c)!]);
+        const [a, b] = ends(geometry.flows[name]);
+        expect(on(a, from), `${name} starts`).toBe(true);
+        expect(on(b, to), `${name} ends`).toBe(true);
+      }
+    }
+  });
+
+  it('keeps the solar sources right of solar, clear of each other and of the battery', () => {
+    for (const k of [1, 2, 3, 4]) {
+      const pills = g.solarPills(k);
+      pills.forEach((p, i) => {
+        for (const c of [solar, battery, ...pills.slice(i + 1)]) expect(Math.hypot(p.x - c.x, p.y - c.y)).toBeGreaterThan(p.r + c.r + 2);
+        expect(p.y - p.r).toBeGreaterThan(0);
+        const [a, b] = ends(g.solarPillPath(p));
+        expect(on(a, p)).toBe(true);
+        expect(on(b, solar)).toBe(true);
+      });
+    }
+  });
+
+  it('changes nothing in the horizontal layout, where solar is on top already', () => {
+    expect(geometryFor('horizontal', true)).toBe(geometryFor('horizontal'));
+  });
+});

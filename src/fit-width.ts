@@ -14,10 +14,10 @@ import type { CardConfig } from './types';
 /** Space (view-box units) kept right of the rightmost thing drawn, and below the lowest. */
 export const FIT_MARGIN = 6;
 
-/** Consumer slots to keep room for, showing or not: the top-level devices, at most `consumers.max_visible` (normalised, default 6). */
+/** Consumer slots to keep room for, showing or not: the top-level devices and the "other" circle, at most `consumers.max_visible` (normalised, default 6). */
 export function reservedConsumers(cfg: CardConfig): number {
   const devices = (cfg.consumers?.devices ?? []).filter((d) => d.parent === undefined).length;
-  return Math.max(0, Math.min(cfg.consumers?.max_visible ?? 6, devices));
+  return Math.max(0, Math.min(cfg.consumers?.max_visible ?? 6, devices + (cfg.consumers?.show_other ? 1 : 0)));
 }
 
 /** View-box width: the right edge of everything drawn plus FIT_MARGIN, never wider than `full`. */

@@ -3,6 +3,8 @@ export interface RankOptions {
   minPower: number;
   /** Per-consumer minimum that overrides minPower. */
   minPowerById?: Record<string, number>;
+  /** Max: consumers that keep their place while idle; they rank by power like the rest, so after the ones that are on. */
+  alwaysShown?: Set<string>;
   marginPct: number;
   holdMs: number;
 }
@@ -23,7 +25,8 @@ export class ConsumerRanker {
     const min = (id: string) => this.opts.minPowerById?.[id] ?? this.opts.minPower;
     const m = this.opts.marginPct / 100;
     const v = (id: string) => values[id] ?? 0;
-    const on = (id: string) => v(id) > 0 && v(id) >= min(id);
+    const always = (id: string) => this.opts.alwaysShown?.has(id) ?? false;
+    const on = (id: string) => always(id) || (v(id) > 0 && v(id) >= min(id));
 
     const target = Object.keys(values)
       .filter(on)
@@ -38,9 +41,9 @@ export class ConsumerRanker {
     const cur = this.current;
     const last = cur[cur.length - 1];
     const keys = new Set<string>();
-    for (const id of cur) if (v(id) <= 0 || v(id) < min(id) * (1 - m)) keys.add(`leave:${id}`);
+    for (const id of cur) if (!always(id) && (v(id) <= 0 || v(id) < min(id) * (1 - m))) keys.add(`leave:${id}`);
     for (const id of Object.keys(values)) {
-      if (!cur.includes(id) && v(id) > 0 && v(id) >= min(id) * (1 + m)
+      if (!cur.includes(id) && (always(id) || (v(id) > 0 && v(id) >= min(id) * (1 + m)))
         && (cur.length < maxVisible || v(id) > v(last) * (1 + m))) keys.add(`enter:${id}`);
     }
     cur.forEach((a, i) => cur.slice(i + 1).forEach((b) => {

@@ -1,51 +1,219 @@
-# Power Flow Multi Card Plus
+# Power Flow Multi Card Max
 
-> **This is a fork** of [fapgomes/ha-power-flow-multi-card](https://github.com/fapgomes/ha-power-flow-multi-card)
-> with its own changes. It installs beside the original under its own names:
-> card type `custom:power-flow-multi-card-plus`, file `power-flow-multi-card-plus.js`.
-> Install it in HACS as a custom repository (category *Dashboard*):
-> `https://github.com/NickHidro/ha-power-flow-multi-card-plus`. In the examples below, use
-> `type: custom:power-flow-multi-card-plus`. The rest of this README is upstream's.
->
-> **What the fork changes** (horizontal layout; the vertical layout is upstream's):
-> - The drawing fits the card: no empty strip on the right when the consumer columns aren't needed.
->   Room is kept for every configured consumer (up to `consumers.max_visible`), so the card keeps its
->   size as consumers come and go.
-> - Battery banks are full-size circles with their charge, an icon and their power (↑ discharging,
->   ↓ charging). Two options under `battery:`, also in the editor:
->   - `show_bank_names` (default `true`): each bank's `name`, or its power sensor's name.
->   - `bank_names_inside` (default `false`): the names inside the circles instead of below them.
->- Each consumer can show a second entity above its icon, e.g. a car's charge, on full-size circles:
->   ```yaml
->   consumers:
->     devices:
->       - entity: sensor.car_charger_power
->         name: Car
->         secondary_info:
->           entity: sensor.car_battery_level   # any entity
->           unit_of_measurement: '%'           # optional; the entity's own unit by default
->           decimals: 0                        # optional; up to 1 by default
->   ```
->   Also in the editor, on each device: "Secondary entity", "Secondary unit", "Secondary decimals".
->- On full-size circles, a tap on a **charge or secondary value** opens that entity's more-info; a tap
->   anywhere else on the circle opens the main entity (or runs its `tap_action`) as before. That covers a
->   bank's charge (its `soc` sensor), a consumer's `secondary_info`, and the battery's combined %, which
->   opens `battery.soc_entity` (editor: "Charge entity (tap on %)"), or with a single bank, that bank's
->   charge. Hold and double tap are unchanged.
->- **Power units per circle:** `power_unit: auto | W | kW` on the card and on `grid`, `low_carbon`, `solar`
->   (with its sources), `battery`, each bank, `home`, `consumers` and each device. A circle without one
->   follows its group (a bank its battery, a device `consumers`), then the card; the default `auto` is
->   upstream's W below 1 kW, kW above. `kW` shows 2 decimals below 1 kW (0.43 kW). Editor: the
->   "Power units" section, plus a field on each bank and device. Energy mode always shows kWh.
->- **`home.subtract_consumers`** (default `false`; editor: Home → "Subtract consumers"): home's figure less
->   every top-level consumer that is on, never below 0. The rings still show shares of the whole home.
->- **`home.consumers_in_main_ring`** (default `false`; editor: Home → "Consumers in the main ring"): each
->   visible consumer's share of home as an arc of home's outer ring, starting at the top, and the sources
->   (solar, battery, grid) sharing the rest in proportion, like a pie chart. It is independent of the
->   thin inner ring (`home.show_consumers`, editor "Consumers inner ring"): either, both or neither.
+A power flow card for Home Assistant that shows **up to 12 consumers at once, each with a second value** (the charge of a
+car, the temperature of a boiler, today's kWh), next to the grid, solar, batteries and home.
 
-Lovelace card for Home Assistant inspired by
-[power-flow-card-plus](https://github.com/flixlix/power-flow-card-plus), with:
+| Vertical | Horizontal |
+|---|---|
+| ![Vertical layout](images/vertical.png) | ![Horizontal layout](images/horizontal.png) |
+
+- **Consumers stay visible while they are off**, dimmed, so their second value is always there.
+- **Time until the battery is empty or full.**
+- **Self-sufficiency** of today or of this moment.
+- **What the grid costs right now**, per hour, or what the export earns.
+- **Grid outage:** the grid circle turns red.
+- **Lines never cross**, are dimmed while nothing flows, and can get thicker with the power.
+- **Actions on every circle:** tap, hold and double tap, e.g. to switch the boiler, with a confirmation.
+- **62 languages:** 23 in full, 39 for the words on the card.
+- Everything can be set in the **visual editor**.
+
+It is a fork of [Power Flow Multi Card Plus](https://github.com/NickHidro/ha-power-flow-multi-card-plus) by NickHidro, itself
+a fork of [Power Flow Multi Card](https://github.com/fapgomes/ha-power-flow-multi-card) by fapgomes. It has its own names, so it
+can be installed next to both.
+
+> **Version 0.9:** the card runs in one home so far. The time to empty or full, the export earnings and the outage are covered
+> by automatic tests but have seen little real use. If something looks wrong, please
+> [open an issue](https://github.com/budisek/ha-power-flow-multi-card-max/issues).
+
+## Installation
+
+**HACS** (as a custom repository; the card is not in the default list):
+
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=budisek&repository=ha-power-flow-multi-card-max&category=plugin)
+
+Or by hand: HACS → ⋮ → Custom repositories → `https://github.com/budisek/ha-power-flow-multi-card-max`, type *Dashboard* → Add. Then open
+*Power Flow Multi Card Max* in HACS, choose Download and reload the browser.
+
+**Manual:**
+
+1. Download `power-flow-multi-card-max.js` from the [latest release](https://github.com/budisek/ha-power-flow-multi-card-max/releases/latest).
+2. Copy it to `/config/www/`.
+3. Settings → Dashboards → ⋮ → Resources → add `/local/power-flow-multi-card-max.js` as a *JavaScript module*.
+
+Then add the card to a dashboard: it is in the list as *Power Flow Multi Card Max*.
+
+## Example
+
+The vertical picture above, shortened to three consumers:
+
+```yaml
+type: custom:power-flow-multi-card-max
+layout: vertical
+solar_on_top: true
+scale_lines: true
+zero_below: 5
+grid:
+  entity: sensor.grid_power             # + import, − export; invert: true for the other way round
+  energy:                               # for today's self-sufficiency
+    consumption: sensor.grid_import_today
+    production: sensor.grid_export_today
+  price:
+    buy: sensor.electricity_price
+    sell: sensor.feed_in_price
+  outage:
+    entity: sensor.grid_voltage
+    below: 100
+solar:
+  entity: sensor.pv_total
+  sources:
+    - entity: sensor.pv_roof_south
+      name: South
+    - entity: sensor.pv_roof_east
+      name: East
+battery:
+  show_time: true
+  banks:
+    - power: sensor.battery_power       # + discharge, − charge
+      soc: sensor.battery_soc
+      capacity: 10                      # kWh
+      min_soc: 10                       # %
+home:
+  energy: sensor.home_today
+  self_sufficiency: today
+consumers:
+  max_visible: 12
+  show_idle: true
+  fixed_order: true
+  show_other: true
+  devices:
+    - entity: sensor.heat_pump_power
+      name: Heat pump
+      icon: mdi:heat-pump-outline
+      color: "#ffd700"
+      secondary_info:
+        entity: sensor.heat_pump_flow_temperature
+    - entity: sensor.car_charger_power
+      name: Car
+      icon: mdi:car-electric
+      color: "#00ced1"
+      secondary_info:
+        entity: sensor.car_battery_level
+    - entity: sensor.boiler_power
+      name: Boiler
+      icon: mdi:water-boiler
+      color: "#8a2be2"
+      secondary_info:
+        entity: sensor.boiler_temperature
+```
+
+## What Max adds
+
+- **`consumers.show_idle`** (default `false`): consumers stay on the card while they draw nothing (0 W, below
+  their `min_power`, or unavailable), dimmed, without dots and after the ones that are on, so their secondary
+  value stays visible. `show_idle: true | false` on a device overrides it. A child also needs its parent on the card.
+- **`consumers.fixed_order`** (default `false`): consumers stand in the order of `devices` (the "other" circle last)
+  instead of by their current power, so every one keeps its place.
+- **`consumers.show_zero`** (default `false`): an idle consumer shows its secondary value, icon and name, without a
+  "0 W"; `true` keeps the zero.
+- **Secondary value on small circles:** on small grid circles and on child pills (which grow a little to fit it),
+  above the power. A tap on it opens its entity, as on the full-size circles.
+- **`consumers.show_other`** (default `false`), **`consumers.other_name`**: one more circle for the part of home
+  that no configured consumer covers. A child counts as part of its parent.
+- **`consumers.full_size`** (default `false`): with 3 or more columns every circle stays full size and the drawing
+  gets wider, instead of the last columns shrinking (horizontal layout).
+- **`low_carbon.display: percentage`**: the fossil share (CO₂) above the leaf and the low-carbon one below it,
+  instead of the low-carbon power.
+- **`solar_on_top`** (default `false`): in the vertical layout, swaps solar and grid: solar on top, grid on the left.
+- **`dim_idle_lines`** (default `true`): a line that nothing flows along is dimmed.
+- **`scale_lines`** (default `false`): the more power a line carries, the thicker it is (the scale ends at 10 kW, or
+  50 kWh in energy mode).
+- **`zero_below`** (W, default `0`): readings of the grid, solar, battery and consumers below this count as 0, so the
+  1 or 2 W that a battery or a smart plug reports at rest light nothing up. Power mode only.
+- **`battery.show_time`** (default `false`): the time until a bank is empty or full, on its circle while it charges or
+  discharges, estimated from its power right now. It needs the bank's `capacity` (kWh); `min_soc` (%, default `0`) on
+  the bank is the charge at which it stops discharging. Charging is reckoned with a loss of 10 %. Power mode only.
+- **`home.self_sufficiency`** (`now` or `today`, default off): the share of home not taken from the grid, under home's
+  power. `now` comes from the flows of this moment. `today` comes from the statistics, also in power mode, and needs
+  `grid.energy` and `home.energy` (or the energy counters of solar and the battery instead of the latter).
+- **`grid.price`** (`buy`, `sell`: a sensor with the price per kWh, or a number): a small circle next to the grid with
+  the cost per hour right now; a plus means that export earns more than import costs. A tap opens the price. Power
+  mode only.
+- **`grid.outage`** (`entity`, `state`, `below`): the grid circle turns red and says "Outage" while the entity has that
+  `state` (default `on`) or a value `below` the limit. An unavailable entity is not an outage:
+  ```yaml
+  grid:
+    price:
+      buy: sensor.electricity_price
+      sell: sensor.feed_in_price
+    outage:
+      entity: sensor.grid_voltage
+      below: 100
+  ```
+- **Actions on every circle:** `tap_action`, `hold_action` and `double_tap_action` also work on `grid`, `low_carbon`,
+  `solar`, each solar source, `home` and each device, not only on the battery and its banks. Besides `more-info`,
+  `navigate`, `url` and `none` they take Home Assistant's `toggle`, `perform-action` and `assist`, and a `confirmation`:
+  ```yaml
+  consumers:
+    devices:
+      - entity: sensor.boiler_power
+        hold_action:
+          action: toggle
+          entity: switch.boiler
+          confirmation: true
+  ```
+- **Languages:** the card and its editor follow the language of the logged-in user. Translated in full: Catalan,
+  Chinese (Simplified), Croatian, Czech, Danish, Dutch, English, Finnish, French, German, Hungarian, Italian, Norwegian,
+  Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, Turkish and Ukrainian. The words on the
+  card itself also exist in 39 more languages. The translations were machine-made, so corrections are welcome: one file per
+  language in `src/i18n`.
+- **Lines never cross:** the lines from home to the consumers are nested, in both layouts, and the link of a
+  child pill keeps clear of them.
+- **`name`** on `grid`, `low_carbon`, `solar` and `battery`, and **`secondary_info`** on `grid`, `solar` and
+  `home` (e.g. today's kWh), with the same fields as on a consumer.
+
+## What Plus adds
+
+In the horizontal layout:
+
+- The drawing fits the card: no empty strip on the right when the consumer columns aren't needed.
+  Room is kept for every configured consumer (up to `consumers.max_visible`), so the card keeps its
+  size as consumers come and go.
+- Battery banks are full-size circles with their charge, an icon and their power (↑ discharging,
+  ↓ charging). Two options under `battery:`, also in the editor:
+  - `show_bank_names` (default `true`): each bank's `name`, or its power sensor's name.
+  - `bank_names_inside` (default `false`): the names inside the circles instead of below them.
+- Each consumer can show a second entity above its icon, e.g. a car's charge, on full-size circles:
+  ```yaml
+  consumers:
+    devices:
+      - entity: sensor.car_charger_power
+        name: Car
+        secondary_info:
+          entity: sensor.car_battery_level   # any entity
+          unit_of_measurement: '%'           # optional; the entity's own unit by default
+          decimals: 0                        # optional; up to 1 by default
+  ```
+  Also in the editor, on each device: "Secondary entity", "Secondary unit", "Secondary decimals".
+- On full-size circles, a tap on a **charge or secondary value** opens that entity's more-info; a tap
+  anywhere else on the circle opens the main entity (or runs its `tap_action`) as before. That covers a
+  bank's charge (its `soc` sensor), a consumer's `secondary_info`, and the battery's combined %, which
+  opens `battery.soc_entity` (editor: "Charge entity (tap on %)"), or with a single bank, that bank's
+  charge. Hold and double tap are unchanged.
+- **Power units per circle:** `power_unit: auto | W | kW` on the card and on `grid`, `low_carbon`, `solar`
+  (with its sources), `battery`, each bank, `home`, `consumers` and each device. A circle without one
+  follows its group (a bank its battery, a device `consumers`), then the card; the default `auto` is
+  upstream's W below 1 kW, kW above. `kW` shows 2 decimals below 1 kW (0.43 kW). Editor: the
+  "Power units" section, plus a field on each bank and device. Energy mode always shows kWh.
+- **`home.subtract_consumers`** (default `false`; editor: Home → "Subtract consumers"): home's figure less
+  every top-level consumer that is on, never below 0. The rings still show shares of the whole home.
+- **`home.consumers_in_main_ring`** (default `false`; editor: Home → "Consumers in the main ring"): each
+  visible consumer's share of home as an arc of home's outer ring, starting at the top, and the sources
+  (solar, battery, grid) sharing the rest in proportion, like a pie chart. It is independent of the
+  thin inner ring (`home.show_consumers`, editor "Consumers inner ring"): either, both or neither.
+
+## What the original card does
+
+It was inspired by [power-flow-card-plus](https://github.com/flixlix/power-flow-card-plus), with:
 
 - **multiple solar sources**: a large circle with the total and a small pill per source;
 - **multiple batteries / banks**: a large circle with the SoC and net power, and a pill per bank;
@@ -60,29 +228,8 @@ Lovelace card for Home Assistant inspired by
 - **energy mode**: today's kWh in every circle, from the same statistics as the Energy dashboard,
   and an optional link to that dashboard.
 
-| Horizontal | Vertical |
-|---|---|
-| ![Horizontal layout](images/horizontal.png) | ![Vertical layout](images/vertical.png) |
-
 Flows between grid, solar, battery and home are computed from the totals. The card never
 attributes flows to an individual panel or bank.
-
-## Installation
-
-**HACS:**
-
-[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=fapgomes&repository=ha-power-flow-multi-card&category=plugin)
-
-Or by hand: HACS → ⋮ → Custom repositories → this repository's URL, category *Dashboard*. HACS
-downloads `power-flow-multi-card.js` from the GitHub release assets, so every release has the
-built file attached.
-
-**Manual:**
-
-1. `npm ci && npm run build`
-2. Copy `dist/power-flow-multi-card.js` to `/config/www/`
-3. Settings → Dashboards → ⋮ → Resources → add `/local/power-flow-multi-card.js` as a
-   *JavaScript module*
 
 ## Configuration
 
@@ -91,7 +238,7 @@ add, reorder and remove sources, banks and devices). Everything the editor does 
 written in YAML:
 
 ```yaml
-type: custom:power-flow-multi-card
+type: custom:power-flow-multi-card-max
 layout: vertical                     # or horizontal (default)
 bold: true
 grid:
@@ -186,6 +333,9 @@ consumers:
 | `consumers.show_percent` | `true` | Shows each child's share of its parent (%) on the child pill |
 | `consumers.devices[]` | — | `entity`, `name`, `color`, `icon`, `min_power` (W, overrides the global one for this device), `parent` (entity of another device; see below), and for energy mode `energy` (counter) and `min_energy` (kWh, overrides the global one) |
 
+The options added by Max and Plus are described in [What Max adds](#what-max-adds) and
+[What Plus adds](#what-plus-adds).
+
 ### Consumer layout (horizontal)
 
 - **Up to 4 visible:** as in the original. One above home, one below, and two in the right
@@ -229,7 +379,7 @@ power entity takes an `energy` counter next to it, so one config serves both mod
 views, use two cards with the same config and a different `mode`.
 
 ```yaml
-type: custom:power-flow-multi-card
+type: custom:power-flow-multi-card-max
 mode: energy
 link_dashboard: true                  # link to the Energy dashboard
 grid:
@@ -280,15 +430,16 @@ consumers:
 npm install
 npm test          # unit tests (vitest)
 npm run dev       # demo page with simulated data
-npm run build     # builds dist/power-flow-multi-card.js
+npm run build     # builds dist/power-flow-multi-card-max.js
 ```
 
-## Support the project
+## Credits
 
-If this project is useful to you, consider buying me a coffee to help keep it going:
-
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-fapgomes-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/fapgomes)
+- [fapgomes](https://github.com/fapgomes/ha-power-flow-multi-card) wrote the original card. If it is useful to you, you can
+  [buy fapgomes a coffee](https://buymeacoffee.com/fapgomes).
+- [NickHidro](https://github.com/NickHidro/ha-power-flow-multi-card-plus) made the Plus version that this one is based on.
+- The additions of Max were written with the help of Claude (Anthropic).
 
 ## License
 
-[GPL-3.0](LICENSE).
+[GPL-3.0](LICENSE), like the cards it is based on.

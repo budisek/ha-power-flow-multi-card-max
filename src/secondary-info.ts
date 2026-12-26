@@ -9,6 +9,21 @@
  */
 import type { HassLike, SecondaryInfoConfig } from './types';
 
+/**
+ * Max addition: radius of a child pill that has a secondary value. A plain pill (PILL_R, 16) only has
+ * room for the power and the share; this one also fits the secondary value above them.
+ */
+export const INFO_PILL_R = 22;
+
+/**
+ * Max addition: font size for a line on a small circle of radius r, at most `max` and small enough to stay
+ * inside the circle. `dy` is how far from the centre the line reaches, where the circle is narrower.
+ */
+export function smallFont(text: string, r: number, dy: number, max = 8): number {
+  const width = 2 * Math.sqrt(Math.max(0, (r - 1.5) ** 2 - dy ** 2));
+  return Math.min(max, width / (Math.max(text.length, 1) * 0.55));
+}
+
 const DASH = '—';
 /** Characters of a text state that fit across a full-size consumer circle. */
 const MAX_TEXT = 10;

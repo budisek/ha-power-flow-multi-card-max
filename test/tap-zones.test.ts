@@ -13,7 +13,7 @@ const states: HassLike['states'] = {
   'sensor.car': st('1800', 'W'), 'sensor.tars_battery_level': st('64', '%', 'TARS Battery level'),
 };
 const nick: CardConfig = {
-  type: 'custom:power-flow-multi-card-plus',
+  type: 'custom:power-flow-multi-card-max',
   grid: { entity: 'sensor.grid' },
   solar: { entity: 'sensor.solar', sources: [] },
   battery: {
@@ -25,7 +25,7 @@ const nick: CardConfig = {
 };
 
 async function mount(config: CardConfig): Promise<{ el: Card; opened: string[] }> {
-  const el = document.createElement('power-flow-multi-card-plus') as Card;
+  const el = document.createElement('power-flow-multi-card-max') as Card;
   el.setConfig(config);
   el.hass = { states };
   document.body.appendChild(el);
@@ -121,7 +121,7 @@ describe('tapping a line opens its own entity', () => {
 describe('battery charge entity in the editor', () => {
   it('stores soc_entity when set and drops it when cleared', async () => {
     type Editor = HTMLElement & { setConfig(c: CardConfig): void; hass: unknown; updateComplete: Promise<boolean> };
-    const Card = customElements.get('power-flow-multi-card-plus') as unknown as { getConfigElement(): Promise<HTMLElement> };
+    const Card = customElements.get('power-flow-multi-card-max') as unknown as { getConfigElement(): Promise<HTMLElement> };
     const el = (await Card.getConfigElement()) as Editor;
     const changes: CardConfig[] = [];
     el.addEventListener('config-changed', (e) => changes.push((e as CustomEvent).detail.config));

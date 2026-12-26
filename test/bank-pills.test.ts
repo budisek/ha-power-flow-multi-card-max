@@ -16,7 +16,7 @@ function hass(states: Record<string, string>): HassLike {
 }
 
 const nick: CardConfig = {
-  type: 'custom:power-flow-multi-card-plus',
+  type: 'custom:power-flow-multi-card-max',
   grid: { entity: 'sensor.grid' },
   solar: { entity: 'sensor.solar', sources: [] },
   battery: { banks: [{ power: 'sensor.b1', soc: 'sensor.soc1', name: 'Solaredge', invert: true }, { power: 'sensor.b2', soc: 'sensor.soc2', name: 'FoxESS' }], show_name: false },
@@ -27,7 +27,7 @@ const states = {
 };
 
 async function mount(config: CardConfig): Promise<Card> {
-  const el = document.createElement('power-flow-multi-card-plus') as Card;
+  const el = document.createElement('power-flow-multi-card-max') as Card;
   el.setConfig(config);
   el.hass = hass(states);
   document.body.appendChild(el);
@@ -120,7 +120,7 @@ describe('bank circles in the card', () => {
 
 describe('bank name toggles in the editor', () => {
   async function editor(config: CardConfig): Promise<{ el: Editor; changes: CardConfig[] }> {
-    const Card = customElements.get('power-flow-multi-card-plus') as unknown as { getConfigElement(): Promise<HTMLElement> };
+    const Card = customElements.get('power-flow-multi-card-max') as unknown as { getConfigElement(): Promise<HTMLElement> };
     const el = (await Card.getConfigElement()) as Editor;
     const changes: CardConfig[] = [];
     el.addEventListener('config-changed', (e) => changes.push((e as CustomEvent).detail.config));

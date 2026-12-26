@@ -68,7 +68,7 @@ function number(hass: HassLike, entity: string | undefined): number | null {
 }
 
 /** A bank's capacity in kWh: the number written in the config, or the state of the entity named there. */
-function capacity(hass: HassLike, c: number | string | undefined): number | null {
+export function capacity(hass: HassLike, c: number | string | undefined): number | null {
   if (c === undefined || c === '') return null;
   const n = Number(c);
   if (Number.isFinite(n)) return n;
@@ -120,16 +120,22 @@ function consumersOf(hass: HassLike, config: CardConfig, value: (d: DeviceConfig
   }));
 }
 
+/** Max: a reading below `zero_below` is noise, e.g. a battery at rest that says 1 or 2 W, so it counts as 0. Power mode only. */
+export function aboveNoise(config: CardConfig, w: number | null): number | null {
+  return w !== null && Math.abs(w) < (Number(config.zero_below) || 0) ? 0 : w;
+}
+
 export function readState(hass: HassLike, config: CardConfig): Readings {
+  const quiet = (w: number | null) => aboveNoise(config, w);
   let gridImport: number | null;
   let gridExport: number | null;
   const g = config.grid.entity;
   if (typeof g === 'string') {
-    const grid = signed(hass, g, config.grid.invert);
+    const grid = quiet(signed(hass, g, config.grid.invert));
     gridImport = grid === null ? null : Math.max(grid, 0);
     gridExport = grid === null ? null : Math.max(-grid, 0);
   } else {
-    [gridImport, gridExport] = [watts(hass, g.consumption), watts(hass, g.production)];
+    [gridImport, gridExport] = [quiet(watts(hass, g.consumption)), quiet(watts(hass, g.production))];
     if (config.grid.invert) [gridImport, gridExport] = [gridExport, gridImport];
   }
 
@@ -140,13 +146,13 @@ export function readState(hass: HassLike, config: CardConfig): Readings {
   }));
   let solarTotal: number | null = null;
   if (config.solar) {
-    solarTotal = config.solar.entity ? watts(hass, config.solar.entity) : sum(solarSources.map((s) => s.w));
+    solarTotal = quiet(config.solar.entity ? watts(hass, config.solar.entity) : sum(solarSources.map((s) => s.w)));
   }
 
   const bankCfgs = config.battery?.banks ?? [];
   const banks = bankCfgs.map((b) => {
     const entity = typeof b.power === 'string' ? b.power : b.power.discharge;
-    return { entity, name: b.name ?? friendlyName(hass, entity), w: signed(hass, b.power, b.invert), soc: number(hass, b.soc) };
+    return { entity, name: b.name ?? friendlyName(hass, entity), w: quiet(signed(hass, b.power, b.invert)), soc: number(hass, b.soc) };
   });
   const batteryNet = banks.length ? sum(banks.map((b) => b.w)) : null;
   const batterySoc = batterySocOf(hass, bankCfgs, banks.map((b) => b.soc));
@@ -155,7 +161,7 @@ export function readState(hass: HassLike, config: CardConfig): Readings {
     gridImport,
     gridExport,
     fossilPct: number(hass, config.low_carbon?.entity),
-    solarSources,
+    solarSources: solarSources.map((s) => ({ ...s, w: quiet(s.w) })),
     solarTotal,
     banks,
     batteryNet,
@@ -163,7 +169,7 @@ export function readState(hass: HassLike, config: CardConfig): Readings {
     batteryDischarge: batteryNet === null ? null : Math.max(batteryNet, 0),
     batterySoc,
     homeEntityW: watts(hass, config.home?.entity),
-    consumers: consumersOf(hass, config, (d) => watts(hass, d.entity)),
+    consumers: consumersOf(hass, config, (d) => quiet(watts(hass, d.entity))),
   };
 }
 

@@ -38,12 +38,12 @@ describe('homeArcs', () => {
 const st = (state: string) => ({ state, attributes: { unit_of_measurement: 'W' } });
 const states: HassLike['states'] = { 'sensor.grid': st('600'), 'sensor.solar': st('1400'), 'sensor.home': st('2000'), 'sensor.car': st('1800') };
 const base: CardConfig = {
-  type: 'custom:power-flow-multi-card-plus',
+  type: 'custom:power-flow-multi-card-max',
   grid: { entity: 'sensor.grid' }, solar: { entity: 'sensor.solar', sources: [] }, home: { entity: 'sensor.home' },
   consumers: { devices: [{ entity: 'sensor.car', name: 'TARS', color: '#29b6f6' }] },
 };
 async function mount(config: CardConfig): Promise<Card> {
-  const el = document.createElement('power-flow-multi-card-plus') as Card;
+  const el = document.createElement('power-flow-multi-card-max') as Card;
   el.setConfig(config);
   el.hass = { states };
   document.body.appendChild(el);
@@ -84,7 +84,7 @@ describe('consumers in the main ring', () => {
   });
 
   it('editor: two independent Home toggles, each stored only when it differs from its default', async () => {
-    const Card = customElements.get('power-flow-multi-card-plus') as unknown as { getConfigElement(): Promise<HTMLElement> };
+    const Card = customElements.get('power-flow-multi-card-max') as unknown as { getConfigElement(): Promise<HTMLElement> };
     const el = (await Card.getConfigElement()) as Editor;
     const changes: CardConfig[] = [];
     el.addEventListener('config-changed', (e) => changes.push((e as CustomEvent).detail.config));

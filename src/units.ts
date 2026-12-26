@@ -44,6 +44,18 @@ const REF_W = 10_000;
 /** kWh today at which dots reach full speed in energy mode. */
 export const ENERGY_REF_KWH = 20;
 
+/** Line widths (drawing units) for scale_lines, and the power that gives the widest one. */
+const MIN_WIDTH = 0.9;
+const MAX_WIDTH = 4;
+const WIDEST_W = 10000;
+const WIDEST_KWH = 50;
+
+/** Max: the width of a line for `scale_lines`: it grows with the square root, so 100 W and 10 kW can both be told apart. */
+export function lineWidth(w: number, energy: boolean): number {
+  const ratio = Math.sqrt(Math.min(1, Math.max(0, w) / (energy ? WIDEST_KWH : WIDEST_W)));
+  return Math.round((MIN_WIDTH + ratio * (MAX_WIDTH - MIN_WIDTH)) * 100) / 100;
+}
+
 /**
  * Seconds for one dot to travel a line. Log-scaled against a fixed reference
  * and quantised to 0.25 s, so small sensor changes don't restart animations.

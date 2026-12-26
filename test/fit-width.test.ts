@@ -15,7 +15,7 @@ function hass(states: Record<string, string>): HassLike {
 
 /** Nick's card: grid, one solar total, two banks, home, and one consumer (the car). */
 const nick: CardConfig = {
-  type: 'custom:power-flow-multi-card-plus',
+  type: 'custom:power-flow-multi-card-max',
   grid: { entity: 'sensor.grid', invert: true, show_name: false, name_inside: false },
   solar: { entity: 'sensor.solar', sources: [] },
   battery: { banks: [{ power: 'sensor.b1', soc: 'sensor.soc1', name: 'Solaredge', invert: true }, { power: 'sensor.b2', soc: 'sensor.soc2', name: 'FoxESS' }], show_name: false },
@@ -28,7 +28,7 @@ const states = (car: string) => ({
 });
 
 async function viewBox(config: CardConfig, s: Record<string, string>): Promise<number[]> {
-  const el = document.createElement('power-flow-multi-card-plus') as Card;
+  const el = document.createElement('power-flow-multi-card-max') as Card;
   el.setConfig(config);
   el.hass = hass(s);
   document.body.appendChild(el);

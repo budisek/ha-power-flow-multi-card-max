@@ -3,8 +3,9 @@ export interface Circle extends Pt { r: number }
 /**
  * col: consumer column right of home (−1 for the home column), undefined in normal mode.
  * row: consumer row below home, in the vertical layout.
+ * cols: how many consumer columns there are right of home (Max: the lanes between them depend on it).
  */
-export interface Slot extends Circle { labelBelow: boolean; col?: number; row?: number }
+export interface Slot extends Circle { labelBelow: boolean; col?: number; row?: number; cols?: number }
 
 export const HEIGHT = 430;
 export const BASE_WIDTH = 480;
@@ -37,13 +38,14 @@ export const modeFor = (count: number): 'normal' | 'small' => (count <= 4 ? 'nor
 /**
  * x and radius of each consumer column right of home. Columns keep the normal size while they fit
  * in the base width; otherwise the last columns (smallest consumers) shrink first, down to SMALL_R.
+ * Max: with `full` (consumers.full_size) none shrinks and the drawing gets wider instead.
  */
-export function columnLayout(columns: number): { xs: number[]; rs: number[]; right: number } {
+export function columnLayout(columns: number, full = false): { xs: number[]; rs: number[]; right: number } {
   const n = Math.max(0, columns);
   const rs = Array<number>(n).fill(NORMAL_R);
   const left = NODES.home.x + NODES.home.r + GAP_HOME;
   const right = () => left + rs.reduce((a, r) => a + 2 * r, 0) + GAP_COL * Math.max(0, n - 1);
-  for (let k = n - 1; k >= 0 && right() > RIGHT_EDGE; k--) rs[k] = Math.max(SMALL_R, rs[k] - (right() - RIGHT_EDGE));
+  for (let k = n - 1; !full && k >= 0 && right() > RIGHT_EDGE; k--) rs[k] = Math.max(SMALL_R, rs[k] - (right() - RIGHT_EDGE));
   const xs: number[] = [];
   let x = left;
   for (const r of rs) {
@@ -53,12 +55,12 @@ export function columnLayout(columns: number): { xs: number[]; rs: number[]; rig
   return { xs, rs, right: right() };
 }
 
-export function viewBox(columns: number, _mode: 'normal' | 'small'): { width: number; height: number } {
-  return { width: Math.max(BASE_WIDTH, Math.ceil(columnLayout(columns).right) + 2), height: HEIGHT };
+export function viewBox(columns: number, _mode: 'normal' | 'small', full = false): { width: number; height: number } {
+  return { width: Math.max(BASE_WIDTH, Math.ceil(columnLayout(columns, full).right) + 2), height: HEIGHT };
 }
 
 /** Slot positions for the visible consumers; index 0 is the biggest consumer (closest to home). */
-export function consumerSlots(count: number, columns: number): Slot[] {
+export function consumerSlots(count: number, columns: number, full = false): Slot[] {
   const n = Math.max(0, Math.min(count, capacity(columns)));
   if (n <= 4) {
     const normal: Pt[] = [{ x: 290, y: 95 }, { x: 290, y: 325 }, { x: 420, y: 95 }, { x: 420, y: 325 }];
@@ -68,13 +70,13 @@ export function consumerSlots(count: number, columns: number): Slot[] {
     { x: 290, y: ROWS.top, r: NORMAL_R, labelBelow: false, col: -1 },
     { x: 290, y: ROWS.bottom, r: NORMAL_R, labelBelow: true, col: -1 },
   ];
-  const { xs, rs } = columnLayout(columns);
+  const { xs, rs } = columnLayout(columns, full);
   xs.forEach((x, k) => {
     const r = rs[k];
     slots.push(
-      { x, y: ROWS.mid, r, labelBelow: true, col: k },
-      { x, y: ROWS.top, r, labelBelow: false, col: k },
-      { x, y: ROWS.bottom, r, labelBelow: true, col: k },
+      { x, y: ROWS.mid, r, labelBelow: true, col: k, cols: columns },
+      { x, y: ROWS.top, r, labelBelow: false, col: k, cols: columns },
+      { x, y: ROWS.bottom, r, labelBelow: true, col: k, cols: columns },
     );
   });
   return slots.slice(0, n);
@@ -112,11 +114,16 @@ export function consumerPath(slot: Slot, _index: number, _columns: number, _coun
 /** Distance right of home's centre where the lanes to the second and later columns run straight. */
 const LANE_START = NODES.home.r + 41;
 
-/** Height of the lane a path to a slot in the second or later column runs along. */
+/**
+ * Height of the lane a path to a slot in the second or later column runs along.
+ * Max: the lanes are nested so that no line ever crosses another: of the lines that turn to the same
+ * row, the one to the nearest column runs closest to that row. Lines sit 5 apart, less with many columns.
+ */
 function laneY(slot: Slot): number {
-  const k = slot.col ?? 0;
-  if (slot.y === ROWS.mid) return 158 + 5 * (k - 1);
-  return slot.y < NODES.home.y ? 145 - 5 * (k - 1) : 268 + 5 * (k - 1);
+  const further = Math.max(0, (slot.cols ?? 1) - 1 - (slot.col ?? 0));
+  const step = Math.min(5, 14 / Math.max(1, (slot.cols ?? 1) - 2));
+  if (slot.y === ROWS.mid) return 158 + step * further;
+  return slot.y < NODES.home.y ? 145 - step * further : 268 + step * further;
 }
 
 /** Rough polyline of a consumer path, for keeping satellites off it. */
@@ -142,6 +149,12 @@ function segmentDistance(p: Pt, s: Segment): number {
   return Math.hypot(p.x - (s.x0 + t * dx), p.y - (s.y0 + t * dy));
 }
 
+/** Whether two segments cross. */
+function segmentsCross(a: Segment, b: Segment): boolean {
+  const side = (s: Segment, x: number, y: number) => Math.sign((s.x1 - s.x0) * (y - s.y0) - (s.y1 - s.y0) * (x - s.x0));
+  return side(a, b.x0, b.y0) * side(a, b.x1, b.y1) < 0 && side(b, a.x0, a.y0) * side(b, a.x1, a.y1) < 0;
+}
+
 function clearance(c: Circle, o: Obstacles, bounds: { width: number; height: number }): number {
   let min = Math.min(c.x - c.r, bounds.width - c.x - c.r, c.y - c.r, bounds.height - c.y - c.r);
   for (const b of o.circles) min = Math.min(min, Math.hypot(c.x - b.x, c.y - b.y) - b.r - c.r);
@@ -157,7 +170,8 @@ function clearance(c: Circle, o: Obstacles, bounds: { width: number; height: num
 /**
  * A small circle of radius r hanging off parent. Tries every 15° starting from the side facing
  * away from `away` (home) and takes the first spot that is clear of the obstacles; if none is,
- * the one with the most room.
+ * the one with the most room. Max: a spot whose link to the parent would cross a line only counts
+ * when every spot has that problem.
  */
 export function placeSatellite(parent: Circle, r: number, obstacles: Obstacles, bounds: { width: number; height: number }, away: Pt): Circle {
   const d = parent.r + SATELLITE_GAP + r;
@@ -168,7 +182,8 @@ export function placeSatellite(parent: Circle, r: number, obstacles: Obstacles, 
     for (const sign of step === 0 ? [1] : [1, -1]) {
       const a = base + (sign * step * Math.PI) / 12;
       const c = { x: Math.round((parent.x + d * Math.cos(a)) * 10) / 10, y: Math.round((parent.y + d * Math.sin(a)) * 10) / 10, r };
-      const clear = clearance(c, obstacles, bounds);
+      const link = { x0: parent.x + (parent.r + 1) * Math.cos(a), y0: parent.y + (parent.r + 1) * Math.sin(a), x1: c.x, y1: c.y };
+      const clear = clearance(c, obstacles, bounds) - (obstacles.segments.some((s) => segmentsCross(link, s)) ? 1000 : 0);
       if (clear >= MIN_CLEARANCE) return c;
       if (clear > bestClear) {
         best = c;

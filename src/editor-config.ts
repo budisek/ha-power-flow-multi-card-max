@@ -1,4 +1,4 @@
-import type { PowerUnit, ActionConfig, BankConfig, CardConfig, DeviceConfig } from './types';
+import type { PowerUnit, ActionConfig, ActionsConfig, BankConfig, CardConfig, DeviceConfig, SecondaryInfoConfig } from './types';
 
 /** Pure conversions between the YAML config and the flat data each ha-form edits. */
 
@@ -76,6 +76,8 @@ export interface BankForm {
   energy_charge?: string; energy_discharge?: string;
   /** The capacity is either typed in (kWh) or read from an entity. */
   capacity_mode?: 'value' | 'entity'; capacity?: number; capacity_entity?: string;
+  /** Max: the charge at which the bank stops discharging. */
+  min_soc?: number;
   /** Fork: 'inherit' (same as the battery), auto, W or kW. */
   power_unit?: string;
 }
@@ -90,7 +92,7 @@ export function bankToForm(b: BankConfig): BankForm {
     : { capacity_mode: 'value' as const, capacity: b.capacity };
   return compact({
     ...power, soc: b.soc, name: b.name, ...capacity, invert: b.invert, energy_charge: b.energy?.charge, energy_discharge: b.energy?.discharge,
-    power_unit: b.power_unit,
+    power_unit: b.power_unit, min_soc: b.min_soc,
   }) as BankForm;
 }
 
@@ -99,36 +101,37 @@ export function bankFromForm(f: BankForm): BankConfig {
   // An empty entity is kept, so the form stays on the sensor until one is picked.
   const capacity = f.capacity_mode === 'entity' ? { capacity: f.capacity_entity ?? '' } : compact({ capacity: f.capacity });
   const energy = f.energy_charge || f.energy_discharge ? { energy: { charge: f.energy_charge ?? '', discharge: f.energy_discharge ?? '' } } : {};
-  return withUnit<BankConfig>({ power, soc: f.soc ?? '', ...compact({ name: f.name }), ...capacity, ...compact({ invert: f.invert }), ...energy }, f.power_unit);
+  return withUnit<BankConfig>({ power, soc: f.soc ?? '', ...compact({ name: f.name }), ...capacity, ...compact({ invert: f.invert }), ...energy, ...(f.min_soc ? { min_soc: f.min_soc } : {}) }, f.power_unit);
 }
 
-export type ActionKey = 'tap' | 'hold' | 'double_tap';
-export type ActionName = ActionConfig['action'];
+export const ACTION_KEYS = ['tap', 'hold', 'double_tap'] as const;
 
-/**
- * An action as flat ha-form fields named after `key`: the action itself, `<key>_entity` and `<key>_path`.
- * `fallback` is what the card does when the action is not set, which is left out of the YAML.
- */
-export function actionToForm(a: ActionConfig | undefined, key: ActionKey, fallback: ActionName = 'none'): Record<string, string> {
-  const out = (extra: Record<string, string | undefined>) => compact({ [key]: a?.action ?? fallback, ...extra }) as Record<string, string>;
-  switch (a?.action) {
-    case 'more-info': return out({ [`${key}_entity`]: a.entity });
-    case 'navigate': return out({ [`${key}_path`]: a.navigation_path });
-    case 'url': return out({ [`${key}_path`]: a.url_path });
-    default: return out({});
-  }
+/** The three actions of a circle on their own, for carrying them over when a form that doesn't know them rebuilds its section. */
+export function actionsOf(s: ActionsConfig | undefined): ActionsConfig {
+  return compact({ tap_action: s?.tap_action, hold_action: s?.hold_action, double_tap_action: s?.double_tap_action });
 }
 
-export function actionFromForm(f: Record<string, unknown>, key: ActionKey, fallback: ActionName = 'none'): ActionConfig | undefined {
-  const action = (f[key] as ActionName | undefined) ?? fallback;
-  const path = (f[`${key}_path`] as string | undefined) ?? '';
-  const entity = f[`${key}_entity`] as string | undefined;
-  switch (action) {
-    case 'more-info': return fallback === 'more-info' && !entity ? undefined : { action, ...compact({ entity }) };
-    case 'navigate': return { action, navigation_path: path };
-    case 'url': return { action, url_path: path };
-    default: return fallback === 'none' ? undefined : { action: 'none' };
+/** Max: the actions as ha-form fields: `<key>_action` for Home Assistant's action selector, and `<key>_entity`, which that selector has no field for. */
+export function actionsToForm(s: ActionsConfig | undefined): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of ACTION_KEYS) {
+    const { entity, ...action } = (s?.[`${k}_action`] ?? {}) as { action?: string; entity?: string };
+    if (action.action) out[`${k}_action`] = action;
+    if (entity) out[`${k}_entity`] = entity;
   }
+  return out;
+}
+
+/** The reverse. An entity only counts for "more info" and "toggle"; a tap that just opens the circle's own entity is the default, so it is left out. */
+export function actionsFromForm(f: Record<string, unknown>): ActionsConfig {
+  return compact(Object.fromEntries(ACTION_KEYS.map((k) => {
+    const entity = (f[`${k}_entity`] as string | undefined) || undefined;
+    const a = (f[`${k}_action`] ?? (k === 'tap' && entity ? { action: 'more-info' } : undefined)) as ActionConfig | undefined;
+    if (!a || (k !== 'tap' && a.action === 'none')) return [`${k}_action`, undefined];
+    if (a.action !== 'more-info' && a.action !== 'toggle') return [`${k}_action`, a];
+    if (k === 'tap' && a.action === 'more-info' && !entity && !a.confirmation) return [`${k}_action`, undefined];
+    return [`${k}_action`, { ...a, ...compact({ entity }) }];
+  }))) as ActionsConfig;
 }
 
 export interface DeviceForm {
@@ -136,13 +139,32 @@ export interface DeviceForm {
   secondary_entity?: string; secondary_unit?: string; secondary_decimals?: number;
   /** Fork: 'inherit' (same as consumers), auto, W or kW. */
   power_unit?: string;
+  /** Max: 'inherit' (same as consumers), 'show' or 'hide' while the device draws nothing. */
+  show_idle?: string;
+}
+
+/** Max: a secondary value as the flat form fields shared by devices and the grid, solar and home circles. */
+export interface SecondaryForm { secondary_entity?: string; secondary_unit?: string; secondary_decimals?: number }
+
+export function secondaryToForm(s: SecondaryInfoConfig | undefined): SecondaryForm {
+  return compact({ secondary_entity: s?.entity, secondary_unit: s?.unit_of_measurement, secondary_decimals: s?.decimals }) as SecondaryForm;
+}
+
+/** The unit and decimals only count with an entity; without one there is no secondary value. */
+export function secondaryFromForm(f: SecondaryForm): SecondaryInfoConfig | undefined {
+  if (!f.secondary_entity) return undefined;
+  return {
+    entity: f.secondary_entity,
+    ...compact({ unit_of_measurement: f.secondary_unit }),
+    ...(typeof f.secondary_decimals === 'number' ? { decimals: f.secondary_decimals } : {}),
+  };
 }
 
 export function deviceToForm(d: DeviceConfig): DeviceForm {
   return compact({
     entity: d.entity, name: d.name, color: hexToRgb(d.color), icon: d.icon, min_power: d.min_power, parent: d.parent, energy: d.energy, min_energy: d.min_energy,
-    secondary_entity: d.secondary_info?.entity, secondary_unit: d.secondary_info?.unit_of_measurement, secondary_decimals: d.secondary_info?.decimals,
-    power_unit: d.power_unit,
+    ...secondaryToForm(d.secondary_info),
+    power_unit: d.power_unit, show_idle: d.show_idle === undefined ? undefined : d.show_idle ? 'show' : 'hide',
   }) as DeviceForm;
 }
 
@@ -150,14 +172,10 @@ export function deviceFromForm(f: DeviceForm): DeviceConfig {
   return withUnit<DeviceConfig>({
     entity: f.entity ?? '',
     ...compact({ name: f.name, color: rgbToHex(f.color), icon: f.icon, min_power: f.min_power, parent: f.parent, energy: f.energy, min_energy: f.min_energy }),
-    // Fork: the secondary entity's fields fold into secondary_info; its unit and decimals only count with an entity.
-    ...(f.secondary_entity ? {
-      secondary_info: {
-        entity: f.secondary_entity,
-        ...compact({ unit_of_measurement: f.secondary_unit }),
-        ...(typeof f.secondary_decimals === 'number' ? { decimals: f.secondary_decimals } : {}),
-      },
-    } : {}),
+    // Fork: the secondary entity's fields fold into secondary_info.
+    ...(f.secondary_entity ? { secondary_info: secondaryFromForm(f) } : {}),
+    // Max: 'inherit' is stored as no show_idle at all.
+    ...(f.show_idle === 'show' ? { show_idle: true } : f.show_idle === 'hide' ? { show_idle: false } : {}),
   }, f.power_unit);
 }
 

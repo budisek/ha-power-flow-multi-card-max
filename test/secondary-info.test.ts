@@ -44,7 +44,7 @@ describe('secondaryText', () => {
 describe('secondary entity on consumer circles', () => {
   const car = { entity: 'sensor.car', name: 'TARS', icon: 'mdi:car', secondary_info: { entity: 'sensor.tars_battery_level' } };
   const config = (devices: CardConfig['consumers'] extends infer C ? C extends { devices: infer D } ? D : never : never, extra = {}): CardConfig => ({
-    type: 'custom:power-flow-multi-card-plus', grid: { entity: 'sensor.grid' }, home: { entity: 'sensor.home' },
+    type: 'custom:power-flow-multi-card-max', grid: { entity: 'sensor.grid' }, home: { entity: 'sensor.home' },
     consumers: { devices, ...extra },
   });
   const states = {
@@ -52,7 +52,7 @@ describe('secondary entity on consumer circles', () => {
     ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`sensor.d${i}`, st(String(900 - i * 100), 'W')])),
   };
   async function mount(c: CardConfig): Promise<Card> {
-    const el = document.createElement('power-flow-multi-card-plus') as Card;
+    const el = document.createElement('power-flow-multi-card-max') as Card;
     el.setConfig(c);
     el.hass = hass(states);
     document.body.appendChild(el);
@@ -86,10 +86,10 @@ describe('secondary entity on consumer circles', () => {
     expect(texts(consumer(el))).toEqual(['1.8 kW', 'TARS']);
   });
 
-  it('is left off small grid-mode circles, which have no room for it', async () => {
+  it('goes above the power on small grid-mode circles, which have no icon', async () => {
     // Three columns don't fit at full size, so the last ones shrink; the car, using the least, goes last.
     const many = [...Array.from({ length: 6 }, (_, i) => ({ entity: `sensor.d${i}`, name: `D${i}` })), car];
-    const el = document.createElement('power-flow-multi-card-plus') as Card;
+    const el = document.createElement('power-flow-multi-card-max') as Card;
     el.setConfig(config(many, { columns: 3, max_visible: 7 }));
     el.hass = hass({ ...states, 'sensor.car': st('50', 'W') });
     document.body.appendChild(el);
@@ -97,8 +97,8 @@ describe('secondary entity on consumer circles', () => {
     const nodes = Array.from(el.shadowRoot!.querySelectorAll('[data-node^="consumer"]'));
     const carNode = nodes.find((n) => n.querySelector('title')!.textContent!.startsWith('TARS'))!;
     expect(Number(carNode.querySelector('circle.bg')!.getAttribute('r'))).toBeLessThan(28);
-    expect(texts(carNode)).toEqual(['50 W']);
-    expect(carNode.querySelector('title')!.textContent).toBe('TARS: 50 W');
+    expect(texts(carNode)).toEqual(['64%', '50 W']);
+    expect(carNode.querySelector('title')!.textContent).toBe('TARS: 50 W · 64%');
   });
 });
 
