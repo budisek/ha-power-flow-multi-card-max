@@ -21,20 +21,33 @@ It is a fork of [Power Flow Multi Card Plus](https://github.com/NickHidro/ha-pow
 a fork of [Power Flow Multi Card](https://github.com/fapgomes/ha-power-flow-multi-card) by fapgomes. It has its own names, so it
 can be installed next to both.
 
-> **Version 0.9:** the card runs in one home so far. The time to empty or full, the export earnings and the outage are covered
+> **Early version:** the card runs in one home so far. The time to empty or full, the export earnings and the outage are covered
 > by automatic tests but have seen little real use. If something looks wrong, please
 > [open an issue](https://github.com/budisek/ha-power-flow-multi-card-max/issues).
 
 ## Installation
 
-**HACS** (as a custom repository; the card is not in the default list):
+The card is not in the default list, so it is added as a custom repository, by an administrator.
+
+**Marketplace** (Home Assistant 2026.11 or newer):
+
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=budisek&repository=ha-power-flow-multi-card-max&category=plugin)
+
+Or by hand:
+
+1. Settings → Marketplace → **Add from link** (upper right corner).
+2. Enter `https://github.com/budisek/ha-power-flow-multi-card-max` and select **Add**. If you are asked for the type, choose *Dashboard*.
+   The Marketplace needs a connected GitHub account for custom repositories and asks for it here.
+3. Open *Power Flow Multi Card Max* in the list, select **Install** and reload the browser.
+
+**HACS** (Home Assistant 2026.10 or older; from 2026.11 on the Marketplace replaces it):
 
 [![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=budisek&repository=ha-power-flow-multi-card-max&category=plugin)
 
 Or by hand: HACS → ⋮ → Custom repositories → `https://github.com/budisek/ha-power-flow-multi-card-max`, type *Dashboard* → Add. Then open
 *Power Flow Multi Card Max* in HACS, choose Download and reload the browser.
 
-**Manual:**
+**Manual** (any version):
 
 1. Download `power-flow-multi-card-max.js` from the [latest release](https://github.com/budisek/ha-power-flow-multi-card-max/releases/latest).
 2. Copy it to `/config/www/`.
